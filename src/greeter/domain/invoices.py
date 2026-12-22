@@ -7,7 +7,23 @@ from typing import Final
 from uuid import UUID, uuid4
 
 
-ISO_4217_CURRENCY_CODE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[A-Z]{3}$")
+# ISO 4217 alphabetic codes assigned by the ISO 4217 maintenance agency.
+# Kept locally to avoid making invoice validation depend on a third-party package.
+ISO_4217_CURRENCY_CODES: Final[frozenset[str]] = frozenset(
+    """
+    AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND
+    BOB BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP
+    COU CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL
+    GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD
+    JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD
+    MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN
+    NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF
+    SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS
+    TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VED VES
+    VND VUV WST XAF XAG XAU XBA XBB XBC XBD XCD XDR XOF XPD XPF XPT XSU
+    XTS XUA XXX YER ZAR ZMW ZWG
+    """.split()
+)
 EMAIL_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -64,7 +80,7 @@ def validate_new_invoice_data(data: NewInvoiceData) -> list[InvoiceValidationErr
         errors.append(InvoiceValidationError("amount_minor", "amount_minor must be greater than zero"))
     if not data.currency_code.strip():
         errors.append(InvoiceValidationError("currency_code", "currency_code is required"))
-    elif not ISO_4217_CURRENCY_CODE_PATTERN.fullmatch(data.currency_code.strip()):
+    elif data.currency_code.strip().upper() not in ISO_4217_CURRENCY_CODES:
         errors.append(InvoiceValidationError("currency_code", "currency_code must be a valid ISO 4217 code"))
     if not data.client_name.strip():
         errors.append(InvoiceValidationError("client_name", "client_name is required"))

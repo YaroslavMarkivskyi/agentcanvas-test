@@ -98,6 +98,26 @@ def test_non_positive_or_non_numeric_amount_is_rejected(amount_minor: object) ->
     assert repository.saved == []
 
 
+def test_unassigned_three_letter_currency_code_is_rejected() -> None:
+    repository = DummyRepository(saved=[])
+    clock = DummyClock(moment=datetime.now(tz=timezone.utc))
+    command = SaveManuallyEnteredInvoice(
+        freelancer_id="freelancer-1",
+        invoice_number="INV-1",
+        amount_minor=125000,
+        currency_code="zzz",
+        client_name="Acme Design",
+        client_email="accounts@acmedesign.example",
+        due_date="2026-12-15",
+    )
+
+    result = save_manually_entered_invoice(command, repository, clock)
+
+    assert result.invoice is None
+    assert {"field": "currency_code", "message": "currency_code must be a valid ISO 4217 code"} in result.errors
+    assert repository.saved == []
+
+
 def test_invalid_client_email_is_rejected() -> None:
     repository = DummyRepository(saved=[])
     clock = DummyClock(moment=datetime.now(tz=timezone.utc))
