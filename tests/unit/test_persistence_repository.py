@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from greeter.adapters.persistence.models import Base, IdempotencyRecordModel, InvoiceModel
@@ -34,6 +35,60 @@ def test_create_invoice_idempotently_replays_original_invoice(session: Session) 
     assert replayed.id == saved.id
     assert session.scalar(select(func.count()).select_from(InvoiceModel)) == 1
     assert session.scalar(select(func.count()).select_from(IdempotencyRecordModel)) == 1
+
+
+def test_idempotency_key_constraint_race_replays_winning_invoice(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = SqlAlchemyInvoiceRepository(session)
+    winning_invoice = make_invoice()
+    repo.create_invoice_idempotently(invoice=winning_invoice, idempotency_key="key-1")
+    session.commit()
+
+    original_flush = session.flush
+    calls = 0
+
+    def flush_with_idempotency_conflict() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            class Diagnostics:
+                constraint_name = "uq_idempotency_records_freelancer_operation_key"
+
+            class DuplicateKeyError(Exception):
+                diag = Diagnostics()
+
+            raise IntegrityError("INSERT", {}, DuplicateKeyError())
+        original_flush()
+
+    monkeypatch.setattr(session, "flush", flush_with_idempotency_conflict)
+
+    replayed = repo.create_invoice_idempotently(
+        invoice=make_invoice(), idempotency_key="key-1"
+    )
+
+    assert replayed.id == winning_invoice.id
+    assert session.scalar(select(func.count()).select_from(InvoiceModel)) == 1
+
+
+def test_idempotency_key_constraint_race_rejects_different_payload(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = SqlAlchemyInvoiceRepository(session)
+    repo.create_invoice_idempotently(invoice=make_invoice(), idempotency_key="key-1")
+    session.commit()
+
+    def raise_idempotency_conflict() -> None:
+        class Diagnostics:
+            constraint_name = "uq_idempotency_records_freelancer_operation_key"
+
+        class DuplicateKeyError(Exception):
+            diag = Diagnostics()
+
+        raise IntegrityError("INSERT", {}, DuplicateKeyError())
+
+    monkeypatch.setattr(session, "flush", raise_idempotency_conflict)
+
+    with pytest.raises(IdempotencyKeyReusedError):
+        repo.create_invoice_idempotently(
+            invoice=make_invoice(invoice_number="INV-9999"), idempotency_key="key-1"
+        )
 
 
 def test_create_invoice_idempotently_rejects_reused_key_with_different_payload(session: Session) -> None:
