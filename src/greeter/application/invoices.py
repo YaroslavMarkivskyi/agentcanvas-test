@@ -37,9 +37,12 @@ def _normalize_amount_minor(amount_minor: object) -> str:
         if not stripped:
             return stripped
         try:
-            return str(int(Decimal(stripped)))
-        except (InvalidOperation, ValueError):
-            return stripped
+            amount = Decimal(stripped)
+            if amount == amount.to_integral_value():
+                return str(int(amount))
+        except (InvalidOperation, OverflowError, ValueError):
+            pass
+        return stripped
     return str(amount_minor).strip()
 
 

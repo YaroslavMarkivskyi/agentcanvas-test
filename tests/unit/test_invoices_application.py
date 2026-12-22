@@ -77,8 +77,8 @@ def test_missing_invoice_fields_are_reported_together() -> None:
     assert repository.saved == []
 
 
-@pytest.mark.parametrize("amount_minor", [0, -25, "not-a-number"])
-def test_non_positive_or_non_numeric_amount_is_rejected(amount_minor: object) -> None:
+@pytest.mark.parametrize("amount_minor", [0, -25, "not-a-number", "1250.50"])
+def test_non_positive_or_non_integer_amount_is_rejected(amount_minor: object) -> None:
     repository = DummyRepository(saved=[])
     clock = DummyClock(moment=datetime.now(tz=timezone.utc))
     command = SaveManuallyEnteredInvoice(
