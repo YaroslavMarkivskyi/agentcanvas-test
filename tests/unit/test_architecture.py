@@ -17,6 +17,10 @@ def _imports_from(path: Path) -> set[str]:
     return imports
 
 
+def _has_import(imports: set[str], prefix: str) -> bool:
+    return any(module == prefix or module.startswith(f"{prefix}.") for module in imports)
+
+
 def test_domain_and_application_do_not_import_adapters() -> None:
     src_root = Path("src/greeter")
     domain_imports = set()
@@ -26,6 +30,6 @@ def test_domain_and_application_do_not_import_adapters() -> None:
     for path in (src_root / "application").rglob("*.py"):
         application_imports.update(_imports_from(path))
 
-    assert "greeter.application" not in domain_imports
-    assert "greeter.adapters" not in domain_imports
-    assert "greeter.adapters" not in application_imports
+    assert not _has_import(domain_imports, "greeter.application")
+    assert not _has_import(domain_imports, "greeter.adapters")
+    assert not _has_import(application_imports, "greeter.adapters")
